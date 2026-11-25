@@ -7,7 +7,7 @@ Service d'authentification de la plateforme InstantAccessProvider : vérifie l'i
 ## But
 
 - Authentifier un utilisateur ou un compte de service par un bind LDAP : le service ne lit ni ne compare jamais le mot de passe.
-- Déduire les rôles ARC (`ARC_ADMIN`, `ARC_PUBLISHER`, `ARC_READER`) des groupes de l'annuaire (`groupOfNames`).
+- Déduire les rôles ARC (`ARC_ADMIN`, `ARC_PUBLISHER`, `ARC_READER`, `ARC_OWNER`) des groupes de l'annuaire (`groupOfNames`).
 - Émettre un jeton JWT court (15 minutes par défaut), signé en RS256.
 - Publier les clés publiques de vérification (JWKS).
 
@@ -48,6 +48,7 @@ curl -s -X POST http://localhost:8082/token \
 | `jti` | identifiant unique du jeton |
 | `name` | nom complet (`cn`) |
 | `roles` | rôles ARC |
+| `products` | produits dont l'utilisateur est responsable (seulement avec `ARC_OWNER`) |
 
 L'en-tête porte `alg: RS256` et un `kid` correspondant à une clé du JWKS.
 
@@ -58,6 +59,11 @@ L'en-tête porte `alg: RS256` et un `kid` correspondant à une clé du JWKS.
 | `arc-admins` | `ARC_ADMIN` |
 | `arc-publishers` | `ARC_PUBLISHER` |
 | `arc-readers` | `ARC_READER` |
+| `arc-owner-<produit>` | `ARC_OWNER`, et `<produit>` s'ajoute à la claim `products` |
+
+Un responsable de plusieurs produits est membre d'un groupe `arc-owner-<produit>` par produit. Il ne voit et ne
+manipule que ces produits (contrôle fait par le product-manager, comparaison sans casse). `ARC_OWNER` se cumule avec
+les autres rôles ; un `ARC_ADMIN`, `ARC_PUBLISHER` ou `ARC_READER` garde sa vue globale.
 
 Un utilisateur membre d'aucun de ces groupes ne reçoit pas de jeton.
 
@@ -78,6 +84,7 @@ Un utilisateur membre d'aucun de ces groupes ne reçoit pas de jeton.
 | `ARC_AUTH_JWT_KEY_ID` | `kid` | empreinte SHA-256 de la clé publique |
 | `ARC_AUTH_JWT_ADDITIONAL_PUBLIC_KEY_PATHS` | Clés publiques PEM supplémentaires, séparées par des virgules (rotation) | vide |
 | `ARC_AUTH_ROLE_ADMIN_GROUP` / `_PUBLISHER_GROUP` / `_READER_GROUP` | Groupes associés aux rôles | `arc-admins` / `arc-publishers` / `arc-readers` |
+| `ARC_AUTH_ROLE_OWNER_GROUP_PREFIX` | Préfixe des groupes de responsables de produit (vide : rôle désactivé) | `arc-owner-` |
 | `ARC_AUTH_RATE_LIMIT_MAX_FAILURES_PER_ADDRESS` | Échecs tolérés par adresse source | `20` |
 | `ARC_AUTH_RATE_LIMIT_MAX_FAILURES_PER_IDENTIFIER` | Échecs tolérés par identifiant | `5` |
 | `ARC_AUTH_RATE_LIMIT_WINDOW` | Fenêtre de comptage des échecs | `PT5M` |

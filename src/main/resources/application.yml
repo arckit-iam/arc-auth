@@ -35,6 +35,9 @@ arc:
       admin-group: ${ARC_AUTH_ROLE_ADMIN_GROUP:arc-admins}
       publisher-group: ${ARC_AUTH_ROLE_PUBLISHER_GROUP:arc-publishers}
       reader-group: ${ARC_AUTH_ROLE_READER_GROUP:arc-readers}
+      # Préfixe des groupes de responsables de produit : arc-owner-<produit> donne ARC_OWNER et ajoute <produit>
+      # à la claim products. Vide : rôle désactivé.
+      owner-group-prefix: ${ARC_AUTH_ROLE_OWNER_GROUP_PREFIX:arc-owner-}
     rate-limit:
       max-failures-per-address: ${ARC_AUTH_RATE_LIMIT_MAX_FAILURES_PER_ADDRESS:20}
       max-failures-per-identifier: ${ARC_AUTH_RATE_LIMIT_MAX_FAILURES_PER_IDENTIFIER:5}

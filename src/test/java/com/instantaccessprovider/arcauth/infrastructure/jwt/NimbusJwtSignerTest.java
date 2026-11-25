@@ -55,6 +55,17 @@ class NimbusJwtSignerTest {
     }
 
     @Test
+    void emitsProductsClaimOnlyWhenThereIsAPerimeter() throws Exception {
+        NimbusJwtSigner signer = new NimbusJwtSigner(RsaKeys.generate(), null, List.of());
+        TokenClaims owner = new TokenClaims("https://arc-auth.test", "carol", "arc", NOW, NOW, NOW.plusSeconds(900),
+                "jti-2", null, List.of("ARC_OWNER"), List.of("paie", "compta"));
+
+        assertThat(SignedJWT.parse(signer.sign(owner)).getJWTClaimsSet().getStringListClaim("products"))
+                .containsExactly("paie", "compta");
+        assertThat(SignedJWT.parse(signer.sign(CLAIMS)).getJWTClaimsSet().getClaim("products")).isNull();
+    }
+
+    @Test
     void usesConfiguredKeyId() throws Exception {
         NimbusJwtSigner signer = new NimbusJwtSigner(RsaKeys.generate(), "key-2026", List.of());
 

@@ -44,4 +44,33 @@ class RoleMapperTest {
         RoleMapper unconfigured = new RoleMapper("arc-admins", "", null);
         assertThat(unconfigured.rolesFor(Set.of(""))).isEmpty();
     }
+
+    private final RoleMapper withOwners = new RoleMapper("arc-admins", "arc-publishers", "arc-readers", "arc-owner-");
+
+    @Test
+    void ownerGroupsGiveTheOwnerRoleAndTheProductPerimeter() {
+        Set<String> groups = Set.of("arc-owner-paie", "ARC-OWNER-compta", "arc-readers", "finance");
+
+        assertThat(withOwners.rolesFor(groups)).containsExactly(Role.ARC_READER, Role.ARC_OWNER);
+        assertThat(withOwners.productsFor(groups)).containsExactly("compta", "paie");
+    }
+
+    @Test
+    void ownerGroupWithoutProductNameGivesNothing() {
+        assertThat(withOwners.rolesFor(Set.of("arc-owner-", "arc-owner-  "))).isEmpty();
+        assertThat(withOwners.productsFor(Set.of("arc-owner-"))).isEmpty();
+    }
+
+    @Test
+    void ownerRoleIsDisabledWithoutPrefix() {
+        assertThat(mapper.rolesFor(Set.of("arc-owner-paie"))).isEmpty();
+        assertThat(mapper.productsFor(Set.of("arc-owner-paie"))).isEmpty();
+        assertThat(new RoleMapper("a", "b", "c", "").productsFor(Set.of("arc-owner-paie"))).isEmpty();
+    }
+
+    @Test
+    void productsForHandlesNoGroups() {
+        assertThat(withOwners.productsFor(null)).isEmpty();
+        assertThat(withOwners.productsFor(Set.of())).isEmpty();
+    }
 }

@@ -8,5 +8,7 @@ package com.instantaccessprovider.arcauth.domain.model;
 public enum Role {
     ARC_ADMIN,
     ARC_PUBLISHER,
-    ARC_READER
+    ARC_READER,
+    /** Responsable d'un périmètre de produits : voir la claim {@code products}. */
+    ARC_OWNER
 }

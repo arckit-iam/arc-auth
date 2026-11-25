@@ -17,6 +17,7 @@ import java.util.List;
  * @param tokenId   identifiant unique du jeton ({@code jti})
  * @param name      nom complet ({@code name}), éventuellement nul
  * @param roles     rôles ARC ({@code roles})
+ * @param products  produits dont l'utilisateur est responsable ({@code products}), vide hors rôle {@code ARC_OWNER}
  */
 public record TokenClaims(
         String issuer,
@@ -27,9 +28,17 @@ public record TokenClaims(
         Instant expiresAt,
         String tokenId,
         String name,
-        List<String> roles) {
+        List<String> roles,
+        List<String> products) {
 
     public TokenClaims {
         roles = roles == null ? List.of() : List.copyOf(roles);
+        products = products == null ? List.of() : List.copyOf(products);
+    }
+
+    /** Jeton sans périmètre de produits. */
+    public TokenClaims(String issuer, String subject, String audience, Instant issuedAt, Instant notBefore,
+            Instant expiresAt, String tokenId, String name, List<String> roles) {
+        this(issuer, subject, audience, issuedAt, notBefore, expiresAt, tokenId, name, roles, List.of());
     }
 }

@@ -98,7 +98,8 @@ public class AuthConfig {
     @Bean
     RoleMapper roleMapper(AuthProperties properties) {
         AuthProperties.Roles roles = properties.roles();
-        return new RoleMapper(roles.adminGroup(), roles.publisherGroup(), roles.readerGroup());
+        return new RoleMapper(roles.adminGroup(), roles.publisherGroup(), roles.readerGroup(),
+                roles.ownerGroupPrefix());
     }
 
     @Bean

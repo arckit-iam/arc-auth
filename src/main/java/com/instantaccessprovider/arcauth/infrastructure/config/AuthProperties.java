@@ -45,7 +45,8 @@ public record AuthProperties(
     public record Roles(
             @NotBlank String adminGroup,
             @NotBlank String publisherGroup,
-            @NotBlank String readerGroup) {
+            @NotBlank String readerGroup,
+            String ownerGroupPrefix) {
     }
 
     public record RateLimit(

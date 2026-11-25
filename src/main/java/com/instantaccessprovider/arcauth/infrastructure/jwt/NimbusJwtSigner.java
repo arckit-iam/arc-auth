@@ -66,6 +66,9 @@ public class NimbusJwtSigner implements TokenSignerPort, PublicKeySetPort {
                 .expirationTime(Date.from(claims.expiresAt()))
                 .jwtID(claims.tokenId())
                 .claim("roles", claims.roles());
+        if (!claims.products().isEmpty()) {
+            builder.claim("products", claims.products());
+        }
         if (claims.name() != null && !claims.name().isBlank()) {
             builder.claim("name", claims.name());
         }

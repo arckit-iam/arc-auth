@@ -79,6 +79,22 @@ class AuthenticationServiceTest {
     }
 
     @Test
+    void issuesOwnerTokenWithProductPerimeter() {
+        service = new AuthenticationService(authenticator, signer, publicKeys, limiter,
+                new RoleMapper("arc-admins", "arc-publishers", "arc-readers", "arc-owner-"),
+                Clock.fixed(NOW, ZoneOffset.UTC), "https://arc-auth.test", "arc", Duration.ofMinutes(15));
+        when(authenticator.authenticate("carol", "pw")).thenReturn(Optional.of(
+                new AuthenticatedUser("carol", "Carol", Set.of("arc-owner-paie", "arc-owner-compta"))));
+
+        service.issueToken("carol", "pw", "10.0.0.1");
+
+        ArgumentCaptor<TokenClaims> captor = ArgumentCaptor.forClass(TokenClaims.class);
+        verify(signer).sign(captor.capture());
+        assertThat(captor.getValue().roles()).containsExactly("ARC_OWNER");
+        assertThat(captor.getValue().products()).containsExactly("compta", "paie");
+    }
+
+    @Test
     void rejectsWrongPasswordAndCountsFailures() {
         when(authenticator.authenticate("alice", "bad")).thenReturn(Optional.empty());
 

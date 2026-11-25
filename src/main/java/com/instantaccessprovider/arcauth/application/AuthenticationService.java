@@ -87,6 +87,7 @@ public class AuthenticationService {
         }
 
         List<String> roles = roleMapper.rolesFor(user.get().groups()).stream().map(Role::name).toList();
+        List<String> products = roleMapper.productsFor(user.get().groups());
         if (roles.isEmpty()) {
             throw new InvalidCredentialsException();
         }
@@ -103,7 +104,8 @@ public class AuthenticationService {
                 now.plus(tokenTtl),
                 UUID.randomUUID().toString(),
                 user.get().displayName(),
-                roles);
+                roles,
+                products);
         return new AccessToken(signer.sign(claims), tokenTtl.toSeconds());
     }
 
