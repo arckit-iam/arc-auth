@@ -32,7 +32,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "ARC_AUTH_JWT_ISSUER=https://arc-auth.test",
-        "arc.auth.rate-limit.max-failures-per-identifier=3"
+        "arc.auth.rate-limit.max-failures-per-identifier=3",
+        // La santé ne doit pas dépendre d'un annuaire réel sur localhost:10389 (absent en CI).
+        "management.health.ldap.enabled=false"
 })
 @AutoConfigureMockMvc
 class TokenEndpointTest {
