@@ -22,7 +22,20 @@ public record AuthProperties(
         @Valid @NotNull Ldap ldap,
         @Valid @NotNull Jwt jwt,
         @Valid @NotNull Roles roles,
-        @Valid @NotNull RateLimit rateLimit) {
+        @Valid @NotNull RateLimit rateLimit,
+        @Valid Company company) {
+
+    /** Entreprise du déploiement : valeur par défaut {@code default}, mode mono-entreprise. */
+    public Company companyOrDefault() {
+        return company == null ? new Company("default", false) : company;
+    }
+
+    /**
+     * @param id    entreprise des utilisateurs de ce déploiement (mode mono-entreprise)
+     * @param multi si vrai, l'entreprise est saisie à la connexion et les bases LDAP contiennent {@code {company}}
+     */
+    public record Company(String id, boolean multi) {
+    }
 
     public record Ldap(
             @NotBlank String url,

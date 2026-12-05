@@ -74,6 +74,7 @@ class TokenEndpointTest {
         assertThat(jwt.getJWTClaimsSet().getAudience()).containsExactly("arc");
         assertThat(jwt.getJWTClaimsSet().getSubject()).isEqualTo("alice");
         assertThat(jwt.getJWTClaimsSet().getStringListClaim("roles")).containsExactly("ARC_PUBLISHER");
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("company")).isEqualTo("default");
     }
 
     @Test

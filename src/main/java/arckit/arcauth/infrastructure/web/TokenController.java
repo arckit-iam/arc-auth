@@ -27,7 +27,7 @@ public class TokenController {
     @PostMapping(path = "/token", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<TokenResponse> token(@RequestBody TokenRequest request, HttpServletRequest http) {
         AccessToken token = authenticationService.issueToken(
-                request.username(), request.password(), http.getRemoteAddr());
+                request.company(), request.username(), request.password(), http.getRemoteAddr());
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .header("Pragma", "no-cache")

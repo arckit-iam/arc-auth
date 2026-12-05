@@ -42,3 +42,9 @@ arc:
       max-failures-per-address: ${ARC_AUTH_RATE_LIMIT_MAX_FAILURES_PER_ADDRESS:20}
       max-failures-per-identifier: ${ARC_AUTH_RATE_LIMIT_MAX_FAILURES_PER_IDENTIFIER:5}
       window: ${ARC_AUTH_RATE_LIMIT_WINDOW:PT5M}
+    # Entreprise (voir arc-docs, document 18). Mono-entreprise (defaut) : tous les jetons portent la claim
+    # company = id. Multi-entreprise : l'entreprise est saisie a la connexion (champ company de POST /token) ;
+    # les bases LDAP doivent alors contenir {company}, ex. ou=Users,ou={company},dc=example,dc=com.
+    company:
+      id: ${ARC_AUTH_COMPANY_ID:default}
+      multi: ${ARC_AUTH_COMPANY_MULTI:false}

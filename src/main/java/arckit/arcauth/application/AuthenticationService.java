@@ -7,6 +7,7 @@ import arckit.arcauth.domain.exception.TooManyAttemptsException;
 import arckit.arcauth.domain.model.AccessToken;
 import arckit.arcauth.domain.model.AttemptKey;
 import arckit.arcauth.domain.model.AuthenticatedUser;
+import arckit.arcauth.domain.model.CompanyId;
 import arckit.arcauth.domain.model.PublicKeyDescriptor;
 import arckit.arcauth.domain.model.Role;
 import arckit.arcauth.domain.model.TokenClaims;
@@ -38,6 +39,8 @@ public class AuthenticationService {
     private final String issuer;
     private final String audience;
     private final Duration tokenTtl;
+    private final String companyId;
+    private final boolean multiCompany;
 
     public AuthenticationService(UserAuthenticatorPort authenticator,
                                  TokenSignerPort signer,
@@ -48,6 +51,30 @@ public class AuthenticationService {
                                  String issuer,
                                  String audience,
                                  Duration tokenTtl) {
+        this(authenticator, signer, publicKeys, limiter, roleMapper, clock, issuer, audience, tokenTtl,
+                CompanyId.DEFAULT, false);
+    }
+
+    /**
+     * @param companyId    entreprise du déploiement (mode mono-entreprise) ; valeur de la claim {@code company}
+     * @param multiCompany si vrai, l'entreprise est fournie à chaque connexion et désigne l'annuaire interrogé
+     */
+    public AuthenticationService(UserAuthenticatorPort authenticator,
+                                 TokenSignerPort signer,
+                                 PublicKeySetPort publicKeys,
+                                 LoginAttemptLimiterPort limiter,
+                                 RoleMapper roleMapper,
+                                 Clock clock,
+                                 String issuer,
+                                 String audience,
+                                 Duration tokenTtl,
+                                 String companyId,
+                                 boolean multiCompany) {
+        if (!multiCompany && !CompanyId.isValid(companyId)) {
+            throw new IllegalArgumentException("Identifiant d'entreprise invalide : " + companyId);
+        }
+        this.companyId = companyId;
+        this.multiCompany = multiCompany;
         this.authenticator = authenticator;
         this.signer = signer;
         this.publicKeys = publicKeys;
@@ -59,16 +86,33 @@ public class AuthenticationService {
         this.tokenTtl = tokenTtl;
     }
 
+    /** Émet un jeton en mode mono-entreprise (ou pour l'entreprise du déploiement). */
+    public AccessToken issueToken(String username, String password, String sourceAddress) {
+        return issueToken(null, username, password, sourceAddress);
+    }
+
     /**
      * Émet un jeton pour les identifiants fournis.
      *
+     * @param company       entreprise saisie à la connexion ; ignorée hors mode multi-entreprise, obligatoire sinon
      * @param sourceAddress adresse de l'appelant, utilisée pour la limitation de débit
      * @throws TooManyAttemptsException    si l'adresse ou l'identifiant a trop échoué
      * @throws InvalidCredentialsException si les identifiants sont refusés ou sans rôle ARC
      */
-    public AccessToken issueToken(String username, String password, String sourceAddress) {
+    public AccessToken issueToken(String company, String username, String password, String sourceAddress) {
+        String effectiveCompany;
+        if (multiCompany) {
+            // Une entreprise inconnue ou mal formée est refusée comme des identifiants invalides : aucune
+            // information sur les entreprises existantes n'est divulguée.
+            if (!CompanyId.isValid(company)) {
+                throw new InvalidCredentialsException();
+            }
+            effectiveCompany = company;
+        } else {
+            effectiveCompany = companyId;
+        }
         AttemptKey addressKey = AttemptKey.ofAddress(sourceAddress);
-        AttemptKey identifierKey = AttemptKey.ofIdentifier(username);
+        AttemptKey identifierKey = AttemptKey.ofIdentifier(multiCompany ? effectiveCompany + "/" + username : username);
 
         if (limiter.isBlocked(addressKey) || limiter.isBlocked(identifierKey)) {
             throw new TooManyAttemptsException();
@@ -76,9 +120,14 @@ public class AuthenticationService {
 
         // Un mot de passe vide ne doit jamais atteindre l'annuaire : un bind simple sans mot de passe
         // est traité comme anonyme et réussit.
-        Optional<AuthenticatedUser> user = isBlank(username) || isBlank(password)
-                ? Optional.empty()
-                : authenticator.authenticate(username, password);
+        Optional<AuthenticatedUser> user;
+        if (isBlank(username) || isBlank(password)) {
+            user = Optional.empty();
+        } else if (multiCompany) {
+            user = authenticator.authenticate(effectiveCompany, username, password);
+        } else {
+            user = authenticator.authenticate(username, password);
+        }
 
         if (user.isEmpty()) {
             limiter.recordFailure(addressKey);
@@ -105,7 +154,8 @@ public class AuthenticationService {
                 UUID.randomUUID().toString(),
                 user.get().displayName(),
                 roles,
-                products);
+                products,
+                effectiveCompany);
         return new AccessToken(signer.sign(claims), tokenTtl.toSeconds());
     }
 

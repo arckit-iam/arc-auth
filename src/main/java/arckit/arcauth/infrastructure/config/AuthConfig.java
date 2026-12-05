@@ -111,7 +111,17 @@ public class AuthConfig {
                                                 Clock clock,
                                                 AuthProperties properties) {
         AuthProperties.Jwt jwt = properties.jwt();
+        AuthProperties.Company company = properties.companyOrDefault();
+        if (company.multi()) {
+            // Sans {company}, un utilisateur d'une entreprise pourrait se connecter sous le nom d'une autre.
+            AuthProperties.Ldap ldap = properties.ldap();
+            if (!ldap.userSearchBase().contains(LdapUserAuthenticator.COMPANY_PLACEHOLDER)
+                    || !ldap.groupSearchBase().contains(LdapUserAuthenticator.COMPANY_PLACEHOLDER)) {
+                throw new IllegalStateException("Mode multi-entreprise : les bases LDAP des utilisateurs et des "
+                        + "groupes doivent contenir " + LdapUserAuthenticator.COMPANY_PLACEHOLDER);
+            }
+        }
         return new AuthenticationService(authenticator, signer, publicKeys, limiter, roleMapper, clock,
-                jwt.issuer(), jwt.audience(), jwt.ttl());
+                jwt.issuer(), jwt.audience(), jwt.ttl(), company.id(), company.multi());
     }
 }

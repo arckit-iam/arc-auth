@@ -6,6 +6,7 @@ import arckit.arcauth.domain.exception.AuthenticationUnavailableException;
 import arckit.arcauth.domain.model.AuthenticatedUser;
 import arckit.arcauth.domain.port.UserAuthenticatorPort;
 import org.springframework.ldap.AuthenticationException;
+import org.springframework.ldap.NameNotFoundException;
 import org.springframework.ldap.NamingException;
 import org.springframework.ldap.core.DirContextOperations;
 import org.springframework.ldap.core.LdapTemplate;
@@ -52,12 +53,22 @@ public class LdapUserAuthenticator implements UserAuthenticatorPort {
         this.groupSearchBase = groupSearchBase;
     }
 
+    /** Remplacé dans les bases de recherche par l'identifiant de l'entreprise (mode multi-entreprise). */
+    public static final String COMPANY_PLACEHOLDER = "{company}";
+
     @Override
     public Optional<AuthenticatedUser> authenticate(String username, String password) {
+        return authenticate(null, username, password);
+    }
+
+    @Override
+    public Optional<AuthenticatedUser> authenticate(String company, String username, String password) {
+        String userBase = bindCompany(userSearchBase, company);
+        String groupBase = bindCompany(groupSearchBase, company);
         try {
             List<UserEntry> candidates = ldapTemplate.search(
                     LdapQueryBuilder.query()
-                            .base(userSearchBase)
+                            .base(userBase)
                             .searchScope(SearchScope.SUBTREE)
                             .countLimit(2)
                             .filter(userSearchFilter, username),
@@ -82,7 +93,14 @@ public class LdapUserAuthenticator implements UserAuthenticatorPort {
             }
 
             String subject = entry.uid() != null && !entry.uid().isBlank() ? entry.uid() : username;
-            return Optional.of(new AuthenticatedUser(subject, entry.commonName(), groupsOf(entry.dn())));
+            return Optional.of(new AuthenticatedUser(subject, entry.commonName(), groupsOf(groupBase, entry.dn())));
+        } catch (NameNotFoundException e) {
+            // Branche absente : en mode multi-entreprise, l'entreprise est inconnue. Refus identique aux
+            // identifiants invalides, pour ne pas révéler quelles entreprises existent.
+            if (company != null) {
+                return Optional.empty();
+            }
+            throw new AuthenticationUnavailableException("Annuaire indisponible", e);
         } catch (NamingException e) {
             throw new AuthenticationUnavailableException("Annuaire indisponible", e);
         }
@@ -100,10 +118,14 @@ public class LdapUserAuthenticator implements UserAuthenticatorPort {
         }
     }
 
-    private Set<String> groupsOf(String userDn) {
+    private static String bindCompany(String base, String company) {
+        return company == null ? base : base.replace(COMPANY_PLACEHOLDER, company);
+    }
+
+    private Set<String> groupsOf(String groupBase, String userDn) {
         List<String> names = ldapTemplate.search(
                 LdapQueryBuilder.query()
-                        .base(groupSearchBase)
+                        .base(groupBase)
                         .searchScope(SearchScope.SUBTREE)
                         .filter("(&(objectClass=groupOfNames)(member={0}))", userDn),
                 new AbstractContextMapper<String>() {

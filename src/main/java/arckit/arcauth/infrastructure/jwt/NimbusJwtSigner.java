@@ -69,6 +69,9 @@ public class NimbusJwtSigner implements TokenSignerPort, PublicKeySetPort {
         if (!claims.products().isEmpty()) {
             builder.claim("products", claims.products());
         }
+        if (claims.company() != null && !claims.company().isBlank()) {
+            builder.claim("company", claims.company());
+        }
         if (claims.name() != null && !claims.name().isBlank()) {
             builder.claim("name", claims.name());
         }

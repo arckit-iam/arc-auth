@@ -75,7 +75,69 @@ class AuthenticationServiceTest {
         assertThat(claims.notBefore()).isEqualTo(NOW);
         assertThat(claims.expiresAt()).isEqualTo(NOW.plus(Duration.ofMinutes(15)));
         assertThat(claims.tokenId()).isNotBlank();
+        assertThat(claims.company()).isEqualTo("default");
         verify(limiter).reset(AttemptKey.ofIdentifier("alice"));
+    }
+
+    @Test
+    void singleCompanyModeIgnoresTheRequestedCompany() {
+        service = singleCompanyService("acme");
+        when(authenticator.authenticate("alice", "pw")).thenReturn(Optional.of(
+                new AuthenticatedUser("alice", "Alice", Set.of("arc-readers"))));
+
+        service.issueToken("globex", "alice", "pw", "10.0.0.1");
+
+        ArgumentCaptor<TokenClaims> captor = ArgumentCaptor.forClass(TokenClaims.class);
+        verify(signer).sign(captor.capture());
+        assertThat(captor.getValue().company()).isEqualTo("acme");
+        verify(authenticator, never()).authenticate(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void singleCompanyModeRejectsAnInvalidConfiguredCompany() {
+        assertThatThrownBy(() -> singleCompanyService("Acme Corp")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void multiCompanyModeAuthenticatesInTheRequestedCompany() {
+        service = multiCompanyService();
+        when(authenticator.authenticate("acme", "alice", "pw")).thenReturn(Optional.of(
+                new AuthenticatedUser("alice", "Alice", Set.of("arc-readers"))));
+
+        service.issueToken("acme", "alice", "pw", "10.0.0.1");
+
+        ArgumentCaptor<TokenClaims> captor = ArgumentCaptor.forClass(TokenClaims.class);
+        verify(signer).sign(captor.capture());
+        assertThat(captor.getValue().company()).isEqualTo("acme");
+        // Le compteur d'échecs est propre à l'entreprise : deux "alice" ne se bloquent pas entre eux.
+        verify(limiter).reset(AttemptKey.ofIdentifier("acme/alice"));
+    }
+
+    @Test
+    void multiCompanyModeRefusesAMissingOrMalformedCompanyWithoutQueryingTheDirectory() {
+        service = multiCompanyService();
+
+        assertThatThrownBy(() -> service.issueToken(null, "alice", "pw", "10.0.0.1"))
+                .isInstanceOf(InvalidCredentialsException.class);
+        assertThatThrownBy(() -> service.issueToken("Acme)(uid=*", "alice", "pw", "10.0.0.1"))
+                .isInstanceOf(InvalidCredentialsException.class);
+
+        verifyNoInteractions(authenticator);
+        verifyNoInteractions(signer);
+    }
+
+    private AuthenticationService singleCompanyService(String company) {
+        return new AuthenticationService(authenticator, signer, publicKeys, limiter,
+                new RoleMapper("arc-admins", "arc-publishers", "arc-readers"),
+                Clock.fixed(NOW, ZoneOffset.UTC), "https://arc-auth.test", "arc", Duration.ofMinutes(15),
+                company, false);
+    }
+
+    private AuthenticationService multiCompanyService() {
+        return new AuthenticationService(authenticator, signer, publicKeys, limiter,
+                new RoleMapper("arc-admins", "arc-publishers", "arc-readers"),
+                Clock.fixed(NOW, ZoneOffset.UTC), "https://arc-auth.test", "arc", Duration.ofMinutes(15),
+                "default", true);
     }
 
     @Test
