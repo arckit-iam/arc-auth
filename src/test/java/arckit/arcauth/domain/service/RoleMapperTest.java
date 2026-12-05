@@ -69,6 +69,14 @@ class RoleMapperTest {
     }
 
     @Test
+    void operatorGroupGivesTheOperatorRoleOnlyWhenConfigured() {
+        RoleMapper withOperator = new RoleMapper("arc-admins", "arc-publishers", "arc-readers", "", "arc-operators");
+
+        assertThat(withOperator.rolesFor(Set.of("ARC-Operators"))).containsExactly(Role.ARC_OPERATOR);
+        assertThat(mapper.rolesFor(Set.of("arc-operators"))).isEmpty();
+    }
+
+    @Test
     void productsForHandlesNoGroups() {
         assertThat(withOwners.productsFor(null)).isEmpty();
         assertThat(withOwners.productsFor(Set.of())).isEmpty();

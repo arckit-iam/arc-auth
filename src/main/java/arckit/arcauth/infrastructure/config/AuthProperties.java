@@ -59,7 +59,8 @@ public record AuthProperties(
             @NotBlank String adminGroup,
             @NotBlank String publisherGroup,
             @NotBlank String readerGroup,
-            String ownerGroupPrefix) {
+            String ownerGroupPrefix,
+            String operatorGroup) {
     }
 
     public record RateLimit(

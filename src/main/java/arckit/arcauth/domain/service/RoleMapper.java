@@ -32,9 +32,19 @@ public class RoleMapper {
      * @param ownerGroupPrefix préfixe des groupes de responsables de produit ; vide ou nul : rôle désactivé
      */
     public RoleMapper(String adminGroup, String publisherGroup, String readerGroup, String ownerGroupPrefix) {
+        this(adminGroup, publisherGroup, readerGroup, ownerGroupPrefix, null);
+    }
+
+    /**
+     * @param operatorGroup groupe des opérateurs de la plateforme ({@link Role#ARC_OPERATOR}) ; vide ou nul : rôle
+     *                      désactivé
+     */
+    public RoleMapper(String adminGroup, String publisherGroup, String readerGroup, String ownerGroupPrefix,
+            String operatorGroup) {
         groupByRole.put(Role.ARC_ADMIN, normalize(adminGroup));
         groupByRole.put(Role.ARC_PUBLISHER, normalize(publisherGroup));
         groupByRole.put(Role.ARC_READER, normalize(readerGroup));
+        groupByRole.put(Role.ARC_OPERATOR, normalize(operatorGroup));
         this.ownerGroupPrefix = normalize(ownerGroupPrefix);
     }
 
